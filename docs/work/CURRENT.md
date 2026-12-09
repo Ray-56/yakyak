@@ -1,5 +1,9 @@
 # 当前工作
 
+2026-12-09 AC-01-02 已随 PR #24 合入 `main`，合并提交为 `c25a06aff31f76f7eabdf7f951613ee7935c3a26`。本地与远端 `main` 均在此提交，Ubuntu 24.04 和 macOS 15 的主线检查通过。原验收仍绑定 `4fbfdd6`。 [PR #24](https://github.com/Ray-56/yakyak/pull/24) · [主线 CI](https://github.com/Ray-56/yakyak/actions/runs/48253842044)
+
+AC-01-03 的首个建议是先设定消息总字节数上限，在 `parse_sip_message` 入口扫描分隔符之前检查 `input.len()`。先为 `parse_sip_message_enforces_message_size_limit` 准备刚好达限和超出一字节的合法内存消息。随后处理行长、逻辑头字段数与折行展开、解析工作量和有界错误，再选 RFC 4475 语料并做限时模糊测试。阈值及独立 URI 入口范围待任务卡确定。本轮只核对合并和分析后续事项，未运行本地测试或修改源码。AC-01-03 为 `not_started`。 [任务目标](../roadmap/chapters/01.md) · [RFC 4475 §3.1](https://www.rfc-editor.org/rfc/rfc4475.html#section-3.1)
+
 2026-12-09 用户要求继续 AC-01-02 的远端交付。交付分支为 `docs/ch01-ac01-02`，PR 目标为 `main`。交付前在本地执行完整检查，最终提交、PR 和 GitHub CI 结果记录于 `artifacts/ac01-02/20261209-pr-delivery-ew0Noz/`。本项 `passed` 依据仍为固定实现的复验和用户确认。 [任务卡](tasks/AC-01-02.md)
 
 2026-12-09 按用户要求完成 AC-01-02 收尾。归档提交收录五份验收和进度文档，整项状态为 `passed`。被测实现为 `4fbfdd6a8ffafa3c3c8e4b331a74336298da8547`，验收结论沿用该提交的独立复验和用户确认。下一项 AC-01-03 尚待准备。 [验收报告](../acceptance/ch01/AC-01-02.md) · [任务卡](tasks/AC-01-02.md)
