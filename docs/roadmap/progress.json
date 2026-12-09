@@ -64,12 +64,14 @@
       "note": "2026-11-18 用户在本会话明确确认“已审阅通过”，据此登记 passed。实现提交 f604dd50bfc5eb1afceb03ec133f43997720f5e7 在独立干净检出执行 bash scripts/check.sh，21 项 Python 测试、135 项 Rust 测试、fmt、严格 Clippy 和 release 构建通过。原始证据保存在 artifacts/ac01-01/20261118-commit-recheck-tuqrttvd。验收报告、进度和工作记录随收尾提交归档。"
     },
     "AC-01-02": {
-      "status": "not_started",
-      "implementation_commit": null,
-      "evidence": [],
-      "reviewer": null,
-      "reviewed_at": null,
-      "note": ""
+      "status": "passed",
+      "implementation_commit": "4fbfdd6a8ffafa3c3c8e4b331a74336298da8547",
+      "evidence": [
+        "docs/acceptance/ch01/AC-01-02.md"
+      ],
+      "reviewer": "用户（本会话明确确认）",
+      "reviewed_at": "2026-12-09",
+      "note": "2026-12-09 用户收到报告后回复“通过”，确认 AC-01-02 整项验收。独立干净检出的 check.sh 退出 0，21 项 Python、142 项 Rust 测试、格式、Clippy 和 release 构建通过。验收报告、人工确认与工作记录随文档提交归档。"
     },
     "AC-01-03": {
       "status": "not_started",

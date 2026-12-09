@@ -565,15 +565,46 @@ pub fn parse_sip_message(input: &[u8]) -> Result<SipMessage, String> {
         .windows(2)
         .position(|part| part == b"\r\n")
         .ok_or_else(|| String::from("SIP 起始行缺少 CRLF 结束符"))?;
-
     let start_line = std::str::from_utf8(&head[..pos + 2])
         .map_err(|_| String::from("SIP 起始行不是有效 UTF-8"))?;
     let heads = std::str::from_utf8(&head[pos + 2..])
         .map_err(|_| String::from("SIP 头字段不是有效 UTF-8"))?;
+    let headers = parse_headers(heads)?;
+
+    let mut length_headers = headers
+        .iter()
+        .filter(|header| header.matches_name("Content-Length"));
+
+    if let Some(header) = length_headers.next() {
+        if length_headers.next().is_some() {
+            return Err(String::from("Content-Length 重复声明"));
+        }
+
+        let value = header.value.as_str();
+        if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(String::from("Content-Length 必须是十进制数字"));
+        }
+
+        let declared_len = value
+            .parse::<usize>()
+            .map_err(|_| String::from("Content-Length 值无法解析为 usize"))?;
+        let actual_len = body.len();
+        let reason = match actual_len.cmp(&declared_len) {
+            std::cmp::Ordering::Less => Some("截断"),
+            std::cmp::Ordering::Greater => Some("超长"),
+            std::cmp::Ordering::Equal => None,
+        };
+
+        if let Some(reason) = reason {
+            return Err(format!(
+                "SIP body {reason}，声明 {declared_len} 字节，实际 {actual_len} 字节"
+            ));
+        }
+    }
 
     Ok(SipMessage {
         start_line: parse_start_line(start_line)?,
-        headers: parse_headers(heads)?,
+        headers,
         body: body.to_vec(),
     })
 }
@@ -613,6 +644,236 @@ pub fn serialize_sip_message(message: &SipMessage) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_sip_message_validates_compact_content_length() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "L: 5\r\n",
+            "\r\n",
+            "hello",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()).unwrap().body,
+            String::from("hello").as_bytes()
+        );
+
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "L: 0\r\n",
+            "\r\n",
+            "hello",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("SIP body 超长，声明 0 字节，实际 5 字节"))
+        );
+    }
+
+    #[test]
+    fn parse_sip_message_rejects_invalid_content_length_values() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: \r\n",
+            "\r\n",
+            "hello",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("Content-Length 必须是十进制数字"))
+        );
+
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: 5x\r\n",
+            "\r\n",
+            "hello",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("Content-Length 必须是十进制数字"))
+        );
+
+        let head = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: ",
+        );
+        let overflow = format!("{}0", usize::MAX);
+        let input = format!("{head}{overflow}\r\n\r\nhello");
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("Content-Length 值无法解析为 usize"))
+        );
+    }
+
+    #[test]
+    fn parse_sip_message_rejects_signed_content_length() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: +5\r\n",
+            "\r\n",
+            "hello",
+        );
+
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("Content-Length 必须是十进制数字"))
+        );
+    }
+
+    #[test]
+    fn parse_sip_message_rejects_conflicting_content_lengths() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "L: 4\r\n",
+            "Content-Length: 5\r\n",
+            "\r\n",
+            "hello",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("Content-Length 重复声明"))
+        );
+
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: 5\r\n",
+            "L: 4\r\n",
+            "\r\n",
+            "hello",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("Content-Length 重复声明"))
+        );
+    }
+
+    #[test]
+    fn parse_sip_message_counts_utf8_body_bytes() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: 6\r\n",
+            "\r\n",
+            "你好",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()).unwrap().body,
+            String::from("你好").as_bytes()
+        );
+
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: 2\r\n",
+            "\r\n",
+            "你好",
+        );
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("SIP body 超长，声明 2 字节，实际 6 字节"))
+        );
+    }
+
+    #[test]
+    fn parse_sip_message_rejects_body_longer_than_content_length() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: 4\r\n",
+            "\r\n",
+            "hello",
+        );
+
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("SIP body 超长，声明 4 字节，实际 5 字节"))
+        )
+    }
+
+    #[test]
+    fn parse_sip_message_rejects_truncated_body() {
+        let input = concat!(
+            "SIP/2.0 200 OK\r\n",
+            "Via: SIP/2.0/UDP client.example.com;branch=z9hG4bK-test\r\n",
+            "From: <sip:alice@example.com>;tag=123\r\n",
+            "To: <sip:bob@example.com>;tag=456\r\n",
+            "Call-ID: test@example.com\r\n",
+            "CSeq: 1 OPTIONS\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Length: 5\r\n",
+            "\r\n",
+            "hell",
+        );
+
+        assert_eq!(
+            parse_sip_message(input.as_bytes()),
+            Err(String::from("SIP body 截断，声明 5 字节，实际 4 字节"))
+        );
+    }
 
     #[test]
     fn parse_and_serialize_headers_with_whitespace() {
