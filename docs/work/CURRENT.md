@@ -1,5 +1,47 @@
 # 当前工作
 
+2026-12-09 按用户要求完成 AC-01-02 收尾。归档提交收录五份验收和进度文档，整项状态为 `passed`。被测实现为 `4fbfdd6a8ffafa3c3c8e4b331a74336298da8547`，验收结论沿用该提交的独立复验和用户确认。下一项 AC-01-03 尚待准备。 [验收报告](../acceptance/ch01/AC-01-02.md) · [任务卡](tasks/AC-01-02.md)
+
+2026-12-09 后续安排是先在 `docs/ch01-ac01-02` 提交五份 AC-01-02 验收和进度文档，再准备 AC-01-03「不可相信的输入」。路线图中 AC-01-03 为 `not_started`。本轮只核对范围和工作区，测试执行 0 项。 [第 01 章](../roadmap/chapters/01.md)
+
+2026-12-09 用户收到 [AC-01-02 验收报告](../acceptance/ch01/AC-01-02.md) 后回复“通过”，已登记整项 `passed`，审阅日期为 2026-12-09（Asia/Shanghai）。实现提交为 `4fbfdd6a8ffafa3c3c8e4b331a74336298da8547`，沿用独立检出的 21 项 Python、142 项 Rust 测试及格式、Clippy、release 构建结果。本轮仅登记人工验收，测试执行 0 项，文档待本地归档提交。 [任务卡](tasks/AC-01-02.md)
+
+2026-12-09 用户明确安排代理提交 [AC-01-02](tasks/AC-01-02.md)。本地实现提交 `4fbfdd6a8ffafa3c3c8e4b331a74336298da8547` 仅包含 `src/sip.rs`。在独立干净检出运行 `bash scripts/check.sh` 退出 0，21 项 Python、142 项 Rust 测试、格式、Clippy 和 release 构建通过。已整理 [验收报告](../acceptance/ch01/AC-01-02.md) 并登记 `ready_for_review`，下一步由用户审阅并确认整项验收。文档未提交，未推送，未运行远端 CI 或网络验证。
+
+2026-12-09 [AC-01-02](tasks/AC-01-02.md) 的冲突单测在同一函数中覆盖两个头字段顺序，精确复跑 1 项通过、133 项过滤，任务卡用例矩阵齐全。`bash scripts/check.sh` 退出 0，21 项 Python、142 项 Rust 测试、格式、Clippy 和 release 构建通过。收尾核对确认 `src/sip.rs` 尚未提交，暂存区为空。用户可自行提交该文件或明确安排代理提交，随后由代理复验和整理报告，最终由用户审阅。本次仅核对 Git 状态并说明交接，未重跑测试。状态为 `in_progress`。
+
+2026-12-09 [AC-01-02](tasks/AC-01-02.md) 的反序冲突用例精确复跑 1 项通过、133 项过滤。核对前后源码只交换了两条长度头，两种顺序均已分别实测，当前单测只保留紧凑名在前。`bash scripts/check.sh` 退出 0，21 项 Python、142 项 Rust 测试、格式、Clippy 和 release 构建通过。下一步可在同一单测保留两组，再固定实现提交并复验。本轮未改源码或提交，状态仍为 `in_progress`。
+
+2026-12-09 [AC-01-02](tasks/AC-01-02.md) 的紧凑头单测精确复跑 1 项通过、133 项过滤。`bash scripts/check.sh` 退出 0，21 项 Python、142 项 Rust 测试、格式、Clippy 和 release 构建通过。任务卡还剩冲突头反序断言，下一步在已有 `parse_sip_message_rejects_conflicting_content_lengths` 中把 `L: 4` 放到 `Content-Length: 5` 前再测。反序未运行，源码未修改，状态为 `in_progress`。
+
+2026-12-09 [AC-01-02](tasks/AC-01-02.md) 的无效长度值单测在工作区精确复跑 1 项通过、132 项过滤。`bash scripts/check.sh` 退出 0，21 项 Python、141 项 Rust 测试以及格式、Clippy 和 release 构建通过。下一步由用户添加 `parse_sip_message_validates_compact_content_length`，用 `L: 5` 和 `L: 0` 配 `hello` 验证紧凑头的成功和拒绝两条路径。新用例未运行，本轮未改源码，状态为 `in_progress`。
+
+2026-12-09 [AC-01-02](tasks/AC-01-02.md) 的无效长度值测试已写入，工作区定向测试在 `concat!` 内嵌 `format!` 处编译失败，退出 101，实际执行 0 项。临时副本将动态数字和消息拼接移到 `format!` 后，精确复跑 1 项通过、132 项过滤。下一步由用户在工作区应用该拼接并复跑 `parse_sip_message_rejects_invalid_content_length_values`。本轮只改文档，未跑全量检查，状态仍为 `in_progress`。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 的正号单测精确复跑 1 项通过、131 项过滤。`bash scripts/check.sh` 退出 0，21 项 Python、140 项 Rust 测试及格式、Clippy 和 release 构建通过。下一步由用户添加 `parse_sip_message_rejects_invalid_content_length_values`，覆盖空值、非数字和溢出。本轮未改源码，新用例未运行，状态仍为 `in_progress`。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 的 `parse_sip_message_rejects_signed_content_length` 精确复跑退出 101，1 项因带正号长度被接受而按预期失败，131 项过滤。下一步由用户在 `parse::<usize>()` 前检查长度值非空且每个字节都是 ASCII 数字，再复跑同一单测。本轮仅讲解、运行该项并更新记录，未重跑全量检查。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 的冲突单测精确复跑 1 项通过、130 项过滤，长名在前时已报重复声明。反序断言仍待补。`bash scripts/check.sh` 退出 0，21 项 Python、139 项 Rust 测试、格式、Clippy 和 release 构建通过。下一项由用户新增 `parse_sip_message_rejects_signed_content_length`，验证 `+5` 被拒绝。本轮未改源码，状态仍为 `in_progress`。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 已补充重复头规则。通用头解析保留 `Via`、`Contact` 等可重复的行，本项按 `Content-Length` 的单值规则校验。`RUSTUP_AUTO_INSTALL=0 cargo test --locked --offline --lib sip::tests::parse_headers_preserves` 退出 0，5 项通过、126 项过滤。本轮仅更新文档，未重跑冲突单测或全量检查。下一步仍是实现长度头重复检测，再复跑 `parse_sip_message_rejects_conflicting_content_lengths`。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 已有冲突长度单测的第一个头字段顺序。`parse_sip_message_rejects_conflicting_content_lengths` 精确复跑退出 101，1 项因返回超长而按预期失败，130 项过滤。下一步由用户先识别是否存在第二条长度头，再处理单个声明的字节比较。另一顺序尚未添加。本轮仅讲解、复跑该项并更新记录，AC-01-02 仍为 `in_progress`。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 的 `parse_sip_message_counts_utf8_body_bytes` 精确复跑 1 项通过、129 项过滤，声明 6 保留原字节，声明 2 报告实际 6 字节。fmt 和严格 Clippy 通过。本轮只核对测试并更新记录，未重跑全量回归。下一步由用户编写 `parse_sip_message_rejects_conflicting_content_lengths`，验证长名与紧凑名冲突时两种头字段顺序都报告重复声明。该用例尚未运行，状态仍为 `in_progress`。
+
+2026-11-27 [AC-01-02](tasks/AC-01-02.md) 的超长与截断单测分别精确复跑，各 1 项通过、128 项过滤。`bash scripts/check.sh` 退出 0，21 项 Python 和 137 项 Rust 测试、格式、Clippy 和 release 构建通过。下一步由用户添加 `parse_sip_message_counts_utf8_body_bytes`，验证 `你好` 按 6 字节计数并原样保留，声明 2 字节时报超长。该用例尚未编写或运行。本轮只更新记录和执行本地检查，状态为 `in_progress`。
+
+2026-11-20 [AC-01-02](tasks/AC-01-02.md) 的截断单测 `parse_sip_message_rejects_truncated_body` 已从红转绿，定向复跑 1 项通过、127 项过滤。`bash scripts/check.sh` 退出 0，21 项 Python 和 136 项 Rust 测试、格式、Clippy 和 release 构建通过。当前长度不等统一报截断，下一步由用户新增 `parse_sip_message_rejects_body_longer_than_content_length`，验证声明 4 字节、实际 5 字节时返回超长错误，再区分两种错误。本轮仅评审、执行检查并更新记录，状态仍为 `in_progress`。
+
+2026-11-18 [AC-01-02](tasks/AC-01-02.md) 已进入 `in_progress`。用户新增 `parse_sip_message_rejects_truncated_body`，定向复跑退出 101，实际 1 项因解析器返回 `Ok` 而按预期失败。`git diff --check` 另发现断言行尾空格。下一步由用户补截断错误和声明长度比较，再复跑同一单测。后续用例一并给出测试名和精确命令。本轮只改文档和进度，未运行全量回归。
+
+2026-11-18 已在 [AC-01-02](tasks/AC-01-02.md) 标出截断单测的插入点，位于 `src/sip.rs` 的文本响应测试和二进制 body 测试之间。本轮仅更新写测试的位置说明，源码未修改，测试执行 0 项。下一步由用户添加并单独运行该测试。
+
+2026-11-18 已从本地 `main` 的 `c3bb324` 创建并切换到 `docs/ch01-ac01-02`。两份未提交的准备文档已随工作区带到新分支，切换前后内容一致。本轮只切换分支并补录文档，未提交、推送或重跑测试。当前任务仍为 [AC-01-02 字节边界](tasks/AC-01-02.md)，下一步由用户编写截断单测。
+
+2026-11-18 已准备 [AC-01-02 字节边界](tasks/AC-01-02.md)，进度为 `not_started`。任务卡记录单条 SIP 消息的长度检查和验收用例。下一步由用户补一个截断单测，使用声明 5 字节、实际 4 字节的输入，在现有解析器上确认测试因未拒绝截断而失败。准备基线 `c3bb324d99729f59ac2076b318ccee73891d6bf2` 上 `bash scripts/check.sh` 退出 0，21 项 Python 和 135 项 Rust 既有测试、格式、Clippy 和 release 构建通过。新增用例尚未编写或运行，本轮只更新任务文档。
+
 2026-11-18 AC-01-01 收尾归档。验收报告、进度和任务记录随本次文档提交归档，实现提交为 `f604dd50bfc5eb1afceb03ec133f43997720f5e7`，人工审阅结果为 `passed`。验收测试沿用该实现提交的独立干净检出结果。源码和协议测试未改动，本轮未重跑功能测试。下一项是 AC-01-02 字节边界，状态为 `not_started`。
 
 2026-11-18 后续目标分析：AC-01-01 已通过，验收文档待提交。下一项为 AC-01-02 字节边界。现有解析已保留原始 body，但尚未核对 Content-Length。建议先为单条消息补一个截断测试，确认声明长度大于实际字节数时返回明确错误，再在 `parse_sip_message` 解析头字段后、复制 body 前加入检查。后续覆盖 UTF-8 字节计数、超长与冲突长度，复用空 body 和含换行的二进制正例。TCP 累计缓冲和分帧见 AC-10-01。本轮只分析并记录，未修改源码或运行协议测试，AC-01-02 仍为 `not_started`。
